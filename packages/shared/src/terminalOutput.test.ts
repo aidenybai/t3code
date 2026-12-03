@@ -35,6 +35,7 @@ describe("appendTerminalOutput", () => {
   const red = "\u001b[0;31mX\u001b[0m";
   it.each([
     ["abc\u001b[\r31mX", red + "bc"],
+    ["abc\u001b[\t31mX", "abc     " + red],
     ["abc\u001b\r[31mX", red + "bc"],
     ["abc\u001b[\u0007\r31mX", red + "bc"],
     ["abc\u001b\n[31mX", "abc\n" + red],
@@ -74,6 +75,24 @@ describe("appendTerminalOutput", () => {
       const chunk = input.slice(cut);
       expect(terminalOutputPlainText(appendTerminalOutput(source, chunk).text)).toBe(expected);
       expect(terminalOutputPlainText(feed([terminalOutputResumeText(source), chunk]).text)).toBe(
+        expected,
+      );
+    }
+  });
+
+  it.each([
+    ["a\tb\u001b[9GX", "a       X"],
+    ["abcdefghij\ra\tX", "abcdefghXj"],
+    ["a\tb\bX", "a       X"],
+    ["\tX", "        X"],
+    ["abcdefgh\tX", "abcdefgh        X"],
+  ])("moves to tab stops without overwriting skipped cells: %j", (input, expected) => {
+    expect(terminalOutputPlainText(feed([input]).text)).toBe(expected);
+    for (let cut = 1; cut < input.length; cut += 1) {
+      const source = feed([input.slice(0, cut)]);
+      const suffix = input.slice(cut);
+      expect(terminalOutputPlainText(appendTerminalOutput(source, suffix).text)).toBe(expected);
+      expect(terminalOutputPlainText(feed([terminalOutputResumeText(source), suffix]).text)).toBe(
         expected,
       );
     }
